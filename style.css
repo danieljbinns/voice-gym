@@ -106,3 +106,4 @@ input[type=range]{accent-color:var(--acc2);width:100%}
 @media (max-width:640px){.field{min-width:46%}.hero{padding-top:16px}.score{width:64px;height:64px;font-size:1.3rem}.tabs{width:100%}.tabs button{flex:1;padding:9px 8px}}
 .field input[type=range]{min-height:42px}
 details{margin-top:10px;color:var(--mute)}details p{color:var(--ink)}
+.foot img{vertical-align:middle;margin-bottom:6px}

@@ -1,5 +1,7 @@
 # Voice Gym 🎙️
 
+[![Made with pollinations.ai](https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg)](https://pollinations.ai/?ref=badge)
+
 **Practise speaking or singing out loud and get feedback on exactly what to fix.**
 Live app: **https://danieljbinns.github.io/voice-gym/**
 
