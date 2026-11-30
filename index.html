@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Voice Gym: practise speaking and singing with an AI coach</title>
+  <meta name="description" content="Read a drill, sing a melody or talk to a live AI voice partner. Voice Gym shows the words you missed, the notes you sang off-key and how to fix them." />
+  <meta name="theme-color" content="#0f1020" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ctext y=%2226%22 font-size=%2226%22%3E%F0%9F%8E%99%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <meta property="og:title" content="Voice Gym" />
+  <meta property="og:description" content="Speak, sing or talk live. Get word-by-word and note-by-note feedback from an AI coach." />
+  <!-- Pollinations App Key (publishable pk_, the OAuth client_id; it cannot generate on its own).
+       Redirect URI registered on it: https://danieljbinns.github.io/voice-gym/ -->
+  <meta name="pollinations-app-key" content="pk_MYkoVedbEbvlhCNi" />
+  <link rel="preconnect" href="https://gen.pollinations.ai" crossorigin />
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.20/dist/connect.js"></script>
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="brand-name">Voice <b>Gym</b></span>
+    </div>
+    <div class="auth" aria-live="polite">
+      <div id="connect-slot"></div>
+      <button type="button" class="btn small" id="fallback-connect" hidden>Connect Pollen</button>
+      <span id="auth-status" class="pill" hidden></span>
+      <button type="button" class="btn small ghost" id="fallback-disconnect" hidden>Disconnect</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <h1>Practise out loud. <span>Hear exactly what to fix.</span></h1>
+      <p>Read a drill and see every word you missed. Sing a melody and see every note that went off-key. Or talk with a live AI partner who corrects you as you go. You pay from your own Pollen, usually a fraction of a cent per take.</p>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Practice mode">
+      <button role="tab" id="tab-speak" aria-controls="panel-speak" aria-selected="true">🗣️ Speak</button>
+      <button role="tab" id="tab-sing" aria-controls="panel-sing" aria-selected="false">🎵 Sing</button>
+      <button role="tab" id="tab-talk" aria-controls="panel-talk" aria-selected="false">🎧 Talk live</button>
+    </nav>
+
+    <p id="msg" class="msg" role="status" hidden></p>
+
+    <!-- ============ SPEAK ============ -->
+    <section class="panel" id="panel-speak" role="tabpanel" aria-labelledby="tab-speak">
+      <div class="card">
+        <div class="row wrap">
+          <label class="field">Language
+            <select id="sp-lang"></select>
+          </label>
+          <label class="field">Drill
+            <select id="sp-drill"></select>
+          </label>
+          <label class="field">Coach voice
+            <select id="sp-voice">
+              <option value="nova">Nova</option><option value="alloy">Alloy</option><option value="shimmer">Shimmer</option>
+              <option value="echo">Echo</option><option value="fable">Fable</option><option value="onyx">Onyx</option>
+            </select>
+          </label>
+        </div>
+        <div class="row wrap gen-row">
+          <input id="sp-topic" type="text" maxlength="120" placeholder="Or ask the coach for a new drill: e.g. 'job interview answer', 'th sounds', 'ordering at a bakery'" />
+          <select id="sp-level" aria-label="Level"><option>Beginner</option><option selected>Intermediate</option><option>Advanced</option></select>
+          <button type="button" class="btn" id="sp-gen">✨ New drill</button>
+        </div>
+        <div class="target" id="sp-target" aria-live="polite"></div>
+        <p class="hint" id="sp-hint"></p>
+        <div class="row wrap controls">
+          <button type="button" class="btn ghost" id="sp-hear">▶ Hear the coach read it</button>
+          <button type="button" class="btn rec" id="sp-rec"><span class="dot"></span><span class="lbl">Record my take</span></button>
+          <span class="meter" aria-hidden="true"><i id="sp-meter"></i></span>
+          <span class="timer" id="sp-timer">0:00</span>
+        </div>
+        <label class="check"><input type="checkbox" id="sp-speak-fb" checked /> Coach reads the feedback aloud</label>
+      </div>
+
+      <div class="card result" id="sp-result" hidden>
+        <div class="scoreline">
+          <div class="score" id="sp-score">–</div>
+          <div>
+            <h2 id="sp-headline">Your take</h2>
+            <p class="sub" id="sp-sub"></p>
+          </div>
+        </div>
+        <div class="stats" id="sp-stats"></div>
+        <h3>Word by word <small>tap a word to hear yourself vs. the coach</small></h3>
+        <div class="words" id="sp-words"></div>
+        <div class="legend"><span class="w ok">said</span><span class="w sub">swapped</span><span class="w miss">missed</span><span class="w extra">extra</span><span class="w filler">filler</span></div>
+        <div class="coach" id="sp-coach"></div>
+        <audio id="sp-take" controls></audio>
+      </div>
+    </section>
+
+    <!-- ============ SING ============ -->
+    <section class="panel" id="panel-sing" role="tabpanel" aria-labelledby="tab-sing" hidden>
+      <div class="card">
+        <div class="row wrap">
+          <label class="field">Melody
+            <select id="sg-song"></select>
+          </label>
+          <label class="field">My range
+            <select id="sg-range">
+              <option value="-12">Bass</option><option value="-7">Baritone</option><option value="-3" >Tenor</option>
+              <option value="0" selected>Alto</option><option value="5">Mezzo</option><option value="9">Soprano</option>
+            </select>
+          </label>
+          <label class="field"><span>Tempo: <output id="sg-bpm-out">90</output> bpm</span>
+            <input id="sg-bpm" type="range" min="50" max="150" value="90" />
+          </label>
+        </div>
+        <div class="row wrap gen-row">
+          <button type="button" class="btn ghost small" id="sg-find">🎯 Find my range (hum a comfy note)</button>
+          <input id="sg-topic" type="text" maxlength="100" placeholder="Or ask the coach for a warm-up: e.g. 'thirds for a tenor', 'lip trill sirens'" />
+          <button type="button" class="btn" id="sg-gen">✨ New warm-up</button>
+        </div>
+        <div class="roll-wrap">
+          <canvas id="sg-roll" width="1200" height="360" aria-label="Piano roll: target notes and your pitch"></canvas>
+          <div class="now" id="sg-now" aria-live="off"><b id="sg-note">–</b><span id="sg-cents"></span></div>
+        </div>
+        <div class="row wrap controls">
+          <button type="button" class="btn ghost" id="sg-play">▶ Play the guide</button>
+          <button type="button" class="btn rec" id="sg-rec"><span class="dot"></span><span class="lbl">Sing along</span></button>
+          <button type="button" class="btn ghost" id="sg-free"><span class="lbl">🎤 Free sing</span></button>
+          <label class="check"><input type="checkbox" id="sg-guide" /> Guide tone while I sing (headphones)</label>
+        </div>
+        <p class="hint">Your pitch is tracked live in your browser for free. Only the coach's written and spoken feedback uses Pollen.</p>
+      </div>
+
+      <div class="card result" id="sg-result" hidden>
+        <div class="scoreline">
+          <div class="score" id="sg-score">–</div>
+          <div>
+            <h2 id="sg-headline">Your take</h2>
+            <p class="sub" id="sg-sub"></p>
+          </div>
+        </div>
+        <div class="stats" id="sg-stats"></div>
+        <h3>Note by note</h3>
+        <div class="notes" id="sg-notes"></div>
+        <div class="legend"><span class="n good">in tune (±25¢)</span><span class="n near">close (±50¢)</span><span class="n off">off-key</span><span class="n none">not sung</span></div>
+        <div class="coach" id="sg-coach"></div>
+        <label class="check"><input type="checkbox" id="sg-speak-fb" checked /> Coach reads the feedback aloud</label>
+      </div>
+    </section>
+
+    <!-- ============ TALK ============ -->
+    <section class="panel" id="panel-talk" role="tabpanel" aria-labelledby="tab-talk" hidden>
+      <div class="card">
+        <p class="lead">A live voice agent plays a role and talks back in real time. Just speak; it hears when you stop. When you end the session, your side of the conversation is transcribed and the coach reviews it.</p>
+        <div class="row wrap">
+          <label class="field">Scenario
+            <select id="tk-scene"></select>
+          </label>
+          <label class="field">Language
+            <select id="tk-lang"></select>
+          </label>
+          <label class="field">Level
+            <select id="tk-level"><option>Beginner</option><option selected>Intermediate</option><option>Advanced</option></select>
+          </label>
+          <label class="field">Agent
+            <select id="tk-model">
+              <option value="openai/gpt-realtime-2.1-mini">gpt-realtime-2.1-mini (cheaper)</option>
+              <option value="openai/gpt-realtime-2.1">gpt-realtime-2.1 (best)</option>
+            </select>
+          </label>
+        </div>
+        <input id="tk-custom" type="text" maxlength="160" placeholder="Custom scenario, e.g. 'You are my landlord and I'm asking to fix the heating'" hidden />
+        <div class="row wrap controls">
+          <button type="button" class="btn rec" id="tk-start"><span class="dot"></span><span class="lbl">Start talking</span></button>
+          <button type="button" class="btn ghost" id="tk-end" disabled>End &amp; review</button>
+          <span class="meter" aria-hidden="true"><i id="tk-meter"></i></span>
+          <span class="pill" id="tk-state">idle</span>
+        </div>
+        <div class="chat" id="tk-log" aria-live="polite"></div>
+        <audio id="tk-speaker" autoplay></audio>
+      </div>
+      <div class="card result" id="tk-result" hidden>
+        <h2>Session review</h2>
+        <div class="stats" id="tk-stats"></div>
+        <div class="coach" id="tk-coach"></div>
+      </div>
+    </section>
+
+    <section class="how card">
+      <h2>How it works</h2>
+      <ol>
+        <li><b>Speak:</b> your take is transcribed with word timestamps by <code>openai/whisper-large-v3</code>, aligned to the drill in your browser, and reviewed by a text model. The coach's voice is <code>openai/tts-1</code>.</li>
+        <li><b>Sing:</b> pitch is detected on your device (autocorrelation, 40 times a second) and scored in cents against each target note. The coach turns the numbers into advice.</li>
+        <li><b>Talk live:</b> a realtime voice agent (<code>openai/gpt-realtime-2.1</code>) over WebSocket, then a transcript and review of your side.</li>
+      </ol>
+      <p>Every call goes from your browser to <code>gen.pollinations.ai</code> with the key you approve. Your audio isn't stored by this app. The key lives only in this tab.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <a href="https://pollinations.ai/?ref=badge" target="_blank" rel="noopener">Built with pollinations.ai</a>
+    · <a href="https://github.com/danieljbinns/voice-gym" target="_blank" rel="noopener">Source</a>
+  </footer>
+</body>
+</html>
