@@ -18,6 +18,22 @@
   <script defer src="script.js"></script>
 </head>
 <body>
+  <div id="welcome" class="welcome" hidden>
+    <div class="welcome-card" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+      <p class="welcome-kicker">No sign-in needed to look around</p>
+      <h2 id="welcome-title">See every word you missed and every note off-key.</h2>
+      <ul>
+        <li><b>Speak:</b> a sample take is already scored word by word — missed, swapped, fillers and all.</li>
+        <li><b>Sing:</b> pitch is tracked in your browser for free. A sample melody score is one tap away.</li>
+        <li><b>Talk live:</b> a voice agent role-plays with you. That one uses your Pollen.</li>
+      </ul>
+      <div class="welcome-actions">
+        <button type="button" class="btn" id="welcome-demo">▶ See a sample take</button>
+        <button type="button" class="btn ghost" id="welcome-connect">Connect Pollen</button>
+      </div>
+      <button type="button" class="welcome-skip" id="welcome-skip">Skip, I'll explore</button>
+    </div>
+  </div>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
     <div class="brand">
@@ -35,7 +51,7 @@
   <main id="main">
     <section class="hero">
       <h1>Practise out loud. <span>Hear exactly what to fix.</span></h1>
-      <p>Read a drill and see every word you missed. Sing a melody and see every note that went off-key. Or talk with a live AI partner who corrects you as you go. You pay from your own Pollen, usually a fraction of a cent per take.</p>
+      <p>Read a drill and see every word you missed. Sing a melody and see every note that went off-key. Or talk with a live AI partner who corrects you as you go. Pitch tracking and a sample take work with no sign-in. Recording your own take and the live coach use your Pollen, usually a fraction of a cent.</p>
     </section>
 
     <nav class="tabs" role="tablist" aria-label="Practice mode">
@@ -45,6 +61,17 @@
     </nav>
 
     <p id="msg" class="msg" role="status" hidden></p>
+    <div id="auth-prompt" class="auth-prompt" hidden role="region" aria-label="Connect Pollen">
+      <div>
+        <b>Connect your Pollen to continue</b>
+        <p id="auth-prompt-text">It opens Pollinations. You approve a small budget and come straight back. You pay from your own balance.</p>
+      </div>
+      <div class="row wrap">
+        <button type="button" class="btn" id="auth-prompt-go">Connect Pollen</button>
+        <button type="button" class="btn ghost" id="auth-prompt-dismiss">Not now</button>
+      </div>
+    </div>
+    <p id="demo-banner" class="demo-banner" hidden role="status"></p>
 
     <!-- ============ SPEAK ============ -->
     <section class="panel" id="panel-speak" role="tabpanel" aria-labelledby="tab-speak">
@@ -71,6 +98,7 @@
         <div class="target" id="sp-target" aria-live="polite"></div>
         <p class="hint" id="sp-hint"></p>
         <div class="row wrap controls">
+          <button type="button" class="btn ghost" id="sp-demo">▶ See a sample take</button>
           <button type="button" class="btn ghost" id="sp-hear">▶ Hear the coach read it</button>
           <button type="button" class="btn rec" id="sp-rec"><span class="dot"></span><span class="lbl">Record my take</span></button>
           <span class="meter" aria-hidden="true"><i id="sp-meter"></i></span>
@@ -123,6 +151,7 @@
           <div class="now" id="sg-now" aria-live="off"><b id="sg-note">–</b><span id="sg-cents"></span></div>
         </div>
         <div class="row wrap controls">
+          <button type="button" class="btn ghost" id="sg-demo">▶ See a sample score</button>
           <button type="button" class="btn ghost" id="sg-play">▶ Play the guide</button>
           <button type="button" class="btn rec" id="sg-rec"><span class="dot"></span><span class="lbl">Sing along</span></button>
           <button type="button" class="btn ghost" id="sg-free"><span class="lbl">🎤 Free sing</span></button>

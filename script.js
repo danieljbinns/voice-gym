@@ -398,9 +398,54 @@
     var k = currentKey();
     if (k) return k;
     setMsg('Connect your Pollen first (top right). It opens Pollinations, you approve a small budget, and you come straight back.', 'warn');
+    showAuthPrompt('Connect your Pollen to do this. It opens Pollinations, you approve a small budget, and you come straight back.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return null;
   }
+
+  var WELCOME_STORE = 'vg_seen_welcome';
+  function openConnect() {
+    document.body.classList.add('auth-nudge');
+    clearTimeout(openConnect._t); openConnect._t = setTimeout(function () { document.body.classList.remove('auth-nudge'); }, 4000);
+    var el = auth.el;
+    if (el) {
+      var root = el.shadowRoot;
+      var btn = root && (root.querySelector('button') || root.querySelector('[role="button"]') || root.querySelector('a'));
+      try { (btn || el).click(); } catch (e) {}
+      return;
+    }
+    $('fallback-connect').hidden = false;
+    startFragmentConnect();
+  }
+  function showAuthPrompt(text) {
+    var box = $('auth-prompt'); if (!box) return;
+    if (text) $('auth-prompt-text').textContent = text;
+    box.hidden = false;
+    document.body.classList.add('auth-nudge');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function hideAuthPrompt() { var box = $('auth-prompt'); if (box) box.hidden = true; document.body.classList.remove('auth-nudge'); }
+  function showDemoBanner(html) { var b = $('demo-banner'); if (!b) return; b.innerHTML = html || ''; b.hidden = !html; }
+  function hideWelcome(remember) { var w = $('welcome'); if (w) w.hidden = true; if (remember) try { localStorage.setItem(WELCOME_STORE, '1'); } catch (e) {} }
+  function shouldShowWelcome() {
+    var q = new URLSearchParams(location.search);
+    if (q.get('welcome') === '0' || q.get('demo')) return false;
+    if (location.hash.indexOf('api_key') >= 0) return false;
+    if (currentKey() || sessionStorage.getItem(KEY_STORE)) return false;
+    try { if (localStorage.getItem(WELCOME_STORE)) return false; } catch (e) {}
+    return true;
+  }
+  function wireWelcome(onDemo) {
+    if ($('welcome-demo')) $('welcome-demo').addEventListener('click', function () { hideWelcome(true); onDemo(); });
+    if ($('welcome-connect')) $('welcome-connect').addEventListener('click', function () { hideWelcome(true); openConnect(); });
+    if ($('welcome-skip')) $('welcome-skip').addEventListener('click', function () { hideWelcome(true); });
+    if ($('auth-prompt-go')) $('auth-prompt-go').addEventListener('click', openConnect);
+    if ($('auth-prompt-dismiss')) $('auth-prompt-dismiss').addEventListener('click', hideAuthPrompt);
+    if (shouldShowWelcome()) $('welcome').hidden = false;
+    var demo = new URLSearchParams(location.search).get('demo');
+    if (demo) onDemo(demo);
+  }
+
 
   /* ---------- UI + API helpers ---------- */
   function setMsg(text, kind) { var m = $('msg'); m.textContent = text || ''; m.hidden = !text; m.className = 'msg' + (kind ? ' ' + kind : ''); }
@@ -863,7 +908,7 @@
       drawRoll(null); renderFreeResult(rv);
     }
   }
-  function renderSongResult(r) {
+  function renderSongResult(r, canned) {
     $('sg-result').hidden = false; setScore($('sg-score'), r.score);
     var off = r.notes.filter(function (n) { return n.cls === 'off'; });
     var offTxt = off.length ? off.length + ' note' + (off.length > 1 ? 's' : '') + ' went off-key (' + off.slice(0, 3).map(function (n) { return (n.lyric || n.name) + ' ' + centsLabel(n.cents); }).join(', ') + ')' : '';
@@ -875,6 +920,7 @@
     $('sg-notes').innerHTML = r.notes.map(function (n) {
       return '<div class="n ' + n.cls + '" title="' + esc(n.cls === 'none' ? 'Not heard' : 'Sung ' + n.sungName + ', ' + centsLabel(n.cents)) + '"><b>' + esc(n.lyric || n.name) + '</b><small>' + esc(n.name) + '</small><small>' + (n.cls === 'none' ? '—' : centsLabel(n.cents)) + '</small></div>';
     }).join('');
+    if (canned) { renderCoach($('sg-coach'), normFb(canned), function () { return $('sp-voice').value; }); return; }
     coachSing({ type: 'melody', title: sg.title, overall: { score: r.score, in_tune_pct: r.inTunePct, sung_pct: r.sungPct, avg_cents: r.bias, wobble_cents: r.wobble, entry_lag_s: r.avgLag },
       notes: r.notes.map(function (n, i) { return (i + 1) + '. ' + (n.lyric || '-') + ' ' + n.name + ' ' + (n.cls === 'none' ? 'not sung' : centsLabel(n.cents).replace('¢', 'c')); }) });
   }
@@ -1061,6 +1107,73 @@
     }).catch(function (e) { box.innerHTML = '<div class="who">🎙️ Coach</div><p>' + esc(e.message) + '</p>'; });
   }
 
+
+  /* ===== no-sign-in sample takes ===== */
+  function showSampleSpeak() {
+    hideWelcome(true); hideAuthPrompt(); selectTab('speak');
+    $('sp-lang').value = 'en'; fillDrills();
+    var i, list = sp.list || [];
+    for (i = 0; i < list.length; i++) if (/sea shells/i.test(list[i][0] + list[i][1])) { pickDrill(i); $('sp-drill').value = String(i); break; }
+    var drill = sp.drill, lang = 'en';
+    var heard = 'She sells um sea shelves by the shore and the shells she sell are sea shells for sure';
+    var words = heard.split(' ').map(function (w, i) { return { word: w, start: i * 0.32, end: i * 0.32 + 0.26 }; });
+    words[7].start += 0.8; words[7].end += 0.8;
+    for (i = 8; i < words.length; i++) { words[i].start += 0.8; words[i].end += 0.8; }
+    var ops = alignWords(drill.text, words, lang);
+    var n = tokenize(drill.text).filter(function (w) { return normWord(w, lang); }).length;
+    var m = speechMetrics(words, ops, n, lang, null);
+    var tr = { text: heard, words: words };
+    $('sp-result').hidden = false; $('sp-take').removeAttribute('src'); $('sp-take').classList.add('sample');
+    renderSpeech(ops, tr, m, speakScore(m), lang);
+    var fb = normFb({
+      headline: 'Clear take, watch the plural S and the missed “sea”.',
+      wins: ['Steady pace, and you kept the rhythm of the twister.', 'You recovered well after the pause mid-line.'],
+      fixes: [
+        { word: 'shells', better: 'shells', tip: 'You said “shelves”. Finish with a clean L-Z, not V.', say: 'shells' },
+        { word: 'sea', better: 'sea', tip: 'The second “sea” was skipped. Tap it and hear the coach say it, then land it slowly.' },
+        { word: 'sells', better: 'sells', tip: 'You dropped the S on “sell”. Keep the tongue on the ridge for the full sound.' }
+      ],
+      next: 'Say “sea shells” five times slowly, then try the take again.'
+    });
+    $('sp-headline').textContent = fb.headline;
+    renderCoach($('sp-coach'), fb, function () { return $('sp-voice').value; });
+    showDemoBanner('This is a sample take — no sign-in needed. Word-by-word scoring ran in your browser. <button type="button" class="btn small" id="demo-connect-a">Connect Pollen</button> to record your own and hear the coach.');
+    var b = $('demo-connect-a'); if (b) b.addEventListener('click', openConnect);
+    $('sp-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function showSampleSing() {
+    hideWelcome(true); hideAuthPrompt(); selectTab('sing');
+    var l = songList(), idx = 0;
+    for (var i = 0; i < l.length; i++) if (/Twinkle/i.test(l[i][0])) idx = i;
+    $('sg-song').value = String(idx);
+    $('sg-bpm').value = '90'; $('sg-bpm-out').textContent = '90';
+    buildNotes();
+    var frames = [];
+    sg.notes.forEach(function (n, i) {
+      var drift = (i === 4 || i === 6) ? 0.7 : (i === 10 ? -0.85 : (i === 11 ? null : 0.04));
+      if (drift == null) return;
+      for (var t = n.start + 0.05; t < n.start + n.dur - 0.04; t += 0.025) frames.push({ t: t, midi: n.midi + drift });
+    });
+    sg.frames = frames; sg.result = scoreMelody(sg.notes, frames); sg.view = fullView(sg.notes);
+    resizeRoll(); drawRoll(null);
+    renderSongResult(sg.result, {
+      headline: 'Lovely start. The leap up to “star” went sharp, and one later note was missed.',
+      wins: ['The opening “Twinkle twinkle” sat right on pitch.', 'Steady tempo through the first phrase.'],
+      fixes: [
+        { where: 'star (G)', tip: 'You went about 70 cents sharp. Slide up to it on an “ng”, then open to the vowel.' },
+        { where: 'what (D)', tip: 'This note was not heard. Breathe earlier so you are not grabbing for air at the end of the phrase.' }
+      ],
+      next: 'Hum the 1–5 leap (C to G) slowly three times before singing the lyric.'
+    });
+    showDemoBanner('This is a sample score. Pitch tracking is free and runs on your device. <button type="button" class="btn small" id="demo-connect-b">Connect Pollen</button> to get the coach on your own take.');
+    var b = $('demo-connect-b'); if (b) b.addEventListener('click', openConnect);
+    $('sg-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function startDemo(which) {
+    if (which === 'sing') showSampleSing();
+    else showSampleSpeak();
+  }
+
   /* ===== wiring ===== */
   function selectTab(name) {
     ['speak', 'sing', 'talk'].forEach(function (n) { $('tab-' + n).setAttribute('aria-selected', String(n === name)); $('panel-' + n).hidden = n !== name; });
@@ -1099,6 +1212,9 @@
     $('tk-end').addEventListener('click', endTalk);
     var q = new URLSearchParams(location.search).get('tab');
     selectTab(q === 'sing' || q === 'talk' || q === 'speak' ? q : (prefs.tab || 'speak'));
+    if ($('sp-demo')) $('sp-demo').addEventListener('click', showSampleSpeak);
+    if ($('sg-demo')) $('sg-demo').addEventListener('click', showSampleSing);
+    wireWelcome(startDemo);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) setMsg('This browser cannot open the microphone here. Use a recent Chrome, Edge, Firefox or Safari over https.', 'err');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
